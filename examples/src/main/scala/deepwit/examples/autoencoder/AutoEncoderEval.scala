@@ -6,6 +6,7 @@ import MNISTLoader.TestSample
 
 import dimwit.*
 import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
+import deepwit.examples.conversions.ImageConversions.toPng
 import deepwit.examples.plotting.{image, vegaLiteSchema}
 
 @main
@@ -27,8 +28,8 @@ def eval(): Unit =
       .unflatten(Axis[Height |*| Width], Shape2(Axis[Height] -> 28, Axis[Width] -> 28))
     val reconstructionImgPanel = toImgPanel(reconstruct)
     json"""{"hconcat": [
-      ${image(originalsImgPanel, "Originals")},
-      ${image(reconstructionImgPanel, f"Reconstruction after $step steps")}
+      ${image(toPng(originalsImgPanel), "Originals")},
+      ${image(toPng(reconstructionImgPanel), f"Reconstruction after $step steps")}
     ]}"""
   json"""{"$$schema": $vegaLiteSchema, "vconcat": $rows}""".plot()
 

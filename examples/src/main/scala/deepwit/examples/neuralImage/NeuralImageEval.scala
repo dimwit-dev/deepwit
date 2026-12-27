@@ -2,7 +2,8 @@ package deepwit.examples.neuralImage
 
 import dimwit.*
 import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
-import deepwit.examples.plotting.{colourImage, vegaLiteSchema}
+import deepwit.examples.conversions.ImageConversions.toPng
+import deepwit.examples.plotting.{image, vegaLiteSchema}
 
 import deepwit.checkpointing.TensorTreeCheckpointer
 
@@ -30,8 +31,8 @@ def eval(): Unit =
   val fourierImage = render(state.params, coordinates, grid)
 
   json"""{"$$schema": $vegaLiteSchema, "hconcat": [
-    ${colourImage(prep(target), "target")},
-    ${colourImage(prep(fourierImage), f"$encodingSize Fourier features\ncost ${state.lastCost.item}%.5f")}
+    ${image(toPng(prep(target)), "target")},
+    ${image(toPng(prep(fourierImage)), f"$encodingSize Fourier features\ncost ${state.lastCost.item}%.5f")}
   ]}""".plot()
 
   // A window on the dog's face, held as fractions of the image so it survives a change of imageSize.
@@ -54,8 +55,8 @@ def eval(): Unit =
   val zoomedGrid = Shape(Axis[Height] -> zoomedSize, Axis[Width] -> zoomedSize)
 
   json"""{"$$schema": $vegaLiteSchema, "hconcat": [
-    ${colourImage(prep(nearest(trainedCrop, zoom)), f"trained crop ${cropSize}x$cropSize, pixels repeated")},
-    ${colourImage(prep(render(state.params, zoomedCoordinates, zoomedGrid)), f"network zoom ${zoomedSize}x$zoomedSize")}
+    ${image(toPng(prep(nearest(trainedCrop, zoom))), f"trained crop ${cropSize}x$cropSize, pixels repeated")},
+    ${image(toPng(prep(render(state.params, zoomedCoordinates, zoomedGrid))), f"network zoom ${zoomedSize}x$zoomedSize")}
   ]}""".plot()
 
 private def prep(img: Tensor3[Height, Width, Channel, Float32]): Tensor3[Height, Width, Channel, UInt8] =

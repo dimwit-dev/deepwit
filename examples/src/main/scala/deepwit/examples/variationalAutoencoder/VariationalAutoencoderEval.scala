@@ -2,6 +2,7 @@ package deepwit.examples.variationalAutoencoder
 
 import dimwit.*
 import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
+import deepwit.examples.conversions.ImageConversions.toPng
 import deepwit.examples.plotting.{image, vegaLiteSchema}
 
 import deepwit.checkpointing.TensorTreeCheckpointer
@@ -31,9 +32,9 @@ def eval(): Unit =
       model.reconstruct(sample.flatten, key.item)
     val generations = generationKey.splitvmap(Axis[TestSample] -> 64)(model.generate)
     json"""{"hconcat": [
-      ${image(originalsImgPanel, "Originals")},
-      ${image(toImgPanel(toDigits(reconstructions)), f"Reconstruction after $step steps")},
-      ${image(toImgPanel(toDigits(generations)), f"Drawn from the prior after $step steps")}
+      ${image(toPng(originalsImgPanel), "Originals")},
+      ${image(toPng(toImgPanel(toDigits(reconstructions))), f"Reconstruction after $step steps")},
+      ${image(toPng(toImgPanel(toDigits(generations))), f"Drawn from the prior after $step steps")}
     ]}"""
   json"""{"$$schema": $vegaLiteSchema, "vconcat": $rows}""".plot()
 

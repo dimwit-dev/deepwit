@@ -6,7 +6,8 @@ import deepwit.examples.dataset.TwoMoons
 import deepwit.examples.dataset.TwoMoons.{Feature, Output}
 import dimwit.conversions.*
 import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
-import deepwit.examples.plotting.{colourImage, vegaLiteSchema}
+import deepwit.examples.conversions.ImageConversions.toPng
+import deepwit.examples.plotting.{image, vegaLiteSchema}
 
 import deepwit.activation.softmax
 import deepwit.checkpointing.TensorTreeCheckpointer
@@ -88,7 +89,7 @@ private def probabilityPlot[R: Label, C: Label](field: Tensor2[R, C, Float32], t
 private def disagreementPlot[R: Label, C: Label](field: Tensor2[R, C, Float32], title: String): Json = fieldPlot(field, title, difference => agreementColours(difference / mostTwoModelsCanDiffer))
 
 private def fieldPlot[R: Label, C: Label](field: Tensor2[R, C, Float32], title: String, colours: Float => Colour): Json =
-  colourImage(painted(field, colours), title, size = Some(panelSize), smooth = true)
+  image(toPng(painted(field, colours)), title, size = Some(panelSize), smooth = true)
 
 private def painted[R: Label, C: Label](field: Tensor2[R, C, Float32], colours: Float => Colour): Tensor3[R, C, Channel, UInt8] =
   val rows = field.shape(Axis[R])

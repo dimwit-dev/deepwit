@@ -5,6 +5,7 @@ import deepwit.examples.dataset.MNISTLoader
 
 import dimwit.*
 import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
+import deepwit.examples.conversions.ImageConversions.toPng
 import deepwit.examples.plotting.{image, vegaLiteSchema}
 
 @main
@@ -27,6 +28,6 @@ def eval(): Unit =
     val imgsPlots = imgs.zip(labels).map: (img, label) =>
       val imgToPlot = (img.clip(0f, 1f) *! 255f).asInt(VType[UInt8])
       val prediction = model.logits(img).argmax(Axis[Output])
-      image(imgToPlot, f"T: $label, P: $prediction")
+      image(toPng(imgToPlot), f"T: $label, P: $prediction")
     imgsPlots.grouped(8).map(row => json"""{"hconcat": $row}""")
   json"""{"$$schema": $vegaLiteSchema, "vconcat": $gridRows}""".plot()
