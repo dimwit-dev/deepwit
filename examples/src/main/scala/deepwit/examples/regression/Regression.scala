@@ -4,9 +4,9 @@ import dimwit.*
 import dimwit.optimizer.{Adam, AdamState}
 import dimwit.stats.{Normal, Uniform}
 
-import io.circe.Json
-import plotwit.*
-import plotwit.PlotTargets.desktopBrowser
+import dimwit.conversions.*
+import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
+import deepwit.examples.plotting.vegaLiteSchema
 
 import deepwit.training.after
 import deepwit.activation.gelu
@@ -134,21 +134,20 @@ def eval(): Unit =
   println(f"Held-out cost ${cost.item}%.4f, against the ${noiseScale * noiseScale}%.4f the noise alone puts there.")
 
   val grid = NoisyCurve.grid(gridSize)
-  display(overlay(
-    plots.scatterPlot(
-      data.xs(Axis[Feature].at(0)),
-      data.ys,
-      _.encoding.x.title := "x",
-      _.encoding.y.title := "y",
-      _.encoding.size := Json.obj("value" -> Json.fromInt(18))
-    ),
-    plots.linePlot(
-      grid(Axis[Feature].at(0)),
-      grid.vmap(Axis[Sample])(model),
-      _.title := "The model, over points it was never shown",
-      _.encoding.color := Json.obj("value" -> Json.fromString("#f58518"))
-    )
-  ))
+  val points = (x = data.xs(Axis[Feature].at(0)), y = data.ys).toRows
+  val curve = (x = grid(Axis[Feature].at(0)), y = grid.vmap(Axis[Sample])(model)).toRows
+  json"""{
+    "$$schema": $vegaLiteSchema,
+    "title": "The model, over points it was never shown",
+    "encoding": {
+      "x": {"field": "x", "type": "quantitative", "title": "x"},
+      "y": {"field": "y", "type": "quantitative", "title": "y"}
+    },
+    "layer": [
+      {"data": {"values": $points}, "mark": {"type": "circle", "size": 18}},
+      {"data": {"values": $curve}, "mark": {"type": "line", "color": "#f58518"}}
+    ]
+  }""".plot()
 
 // -- Dataset --
 

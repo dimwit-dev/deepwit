@@ -1,13 +1,12 @@
 package deepwit.examples.variationalAutoencoder
 
 import dimwit.*
-import plotwit.*
+import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
+import deepwit.examples.plotting.{image, vegaLiteSchema}
 
 import deepwit.checkpointing.TensorTreeCheckpointer
 import deepwit.examples.dataset.MNISTLoader
 import MNISTLoader.TestSample
-
-import plotwit.PlotTargets.desktopBrowser
 
 @main
 def eval(): Unit =
@@ -26,25 +25,24 @@ def eval(): Unit =
   val reconstructionKeys = reconstructionKey.splitToTensor(Axis[TestSample] -> 64)
 
   val originalsImgPanel = toImgPanel(originals)
-  display(vconcat(
-    iterations.map: step =>
-      val model = VariationalAutoencoder(checkpointer.load[TrainState](step).get.params)
-      val reconstructions = zipvmap(Axis[TestSample])(originals, reconstructionKeys): (sample, key) =>
-        model.reconstruct(sample.flatten, key.item)
-      val generations = generationKey.splitvmap(Axis[TestSample] -> 64)(model.generate)
-      hconcat(List(
-        plots.imagePlot(originalsImgPanel, _.title := "Originals"),
-        plots.imagePlot(toImgPanel(toDigits(reconstructions)), _.title := f"Reconstruction after $step steps"),
-        plots.imagePlot(toImgPanel(toDigits(generations)), _.title := f"Drawn from the prior after $step steps")
-      ))
-  ))
+  val rows = iterations.map: step =>
+    val model = VariationalAutoencoder(checkpointer.load[TrainState](step).get.params)
+    val reconstructions = zipvmap(Axis[TestSample])(originals, reconstructionKeys): (sample, key) =>
+      model.reconstruct(sample.flatten, key.item)
+    val generations = generationKey.splitvmap(Axis[TestSample] -> 64)(model.generate)
+    json"""{"hconcat": [
+      ${image(originalsImgPanel, "Originals")},
+      ${image(toImgPanel(toDigits(reconstructions)), f"Reconstruction after $step steps")},
+      ${image(toImgPanel(toDigits(generations)), f"Drawn from the prior after $step steps")}
+    ]}"""
+  json"""{"$$schema": $vegaLiteSchema, "vconcat": $rows}""".plot()
 
 /** Reads a flat row of pixels back as the 28x28 image it stands for. */
 private def toDigits(pixels: Tensor2[TestSample, ReconstructedPixel, Float32]): Tensor3[TestSample, Height, Width, Float32] =
   pixels.unflatten(Axis[Height |*| Width], Shape2(Axis[Height] -> 28, Axis[Width] -> 28))
 
 /** Lays 64 samples out as an 8x8 tiling of the digits, so a whole batch reads as one image. */
-private def toImgPanel(tensor: Tensor3[TestSample, Height, Width, Float32]): Tensor2[Prime[Width] |*| Width, Prime[Height] |*| Height, UInt8] =
+private def toImgPanel(tensor: Tensor3[TestSample, Height, Width, Float32]): Tensor2[Prime[Height] |*| Height, Prime[Width] |*| Width, UInt8] =
   tensor
     .unflatten(Axis[TestSample], Shape(Axis[Prime[Height]] -> 8, Axis[Prime[Width]] -> 8))
     .flatten((Axis[Prime[Height]], Axis[Height]))
@@ -52,4 +50,3 @@ private def toImgPanel(tensor: Tensor3[TestSample, Height, Width, Float32]): Ten
     .clip(0f, 1f)
     .scale(255f)
     .asInt(VType[UInt8])
-    .swap(Axis[Prime[Height] |*| Height], Axis[Prime[Width] |*| Width])

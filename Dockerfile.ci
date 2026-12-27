@@ -1,6 +1,5 @@
 # CPU-only CI Dockerfile
 # Uses the SBT base image (Java + sbt pre-installed) and adds Python 3.13 with CPU JAX.
-# Only `core` is built in CI, so no plotwit / examples dependencies are needed here.
 
 FROM sbtscala/scala-sbt:eclipse-temurin-jammy-17.0.9_9_1.9.7_3.3.1
 
@@ -30,9 +29,8 @@ ENV DIMWIT_SKIP_SYNC=true
 COPY build.sbt /workspace/
 COPY project/ /workspace/project/
 
-# Pre-download sbt dependencies. Scoped to core: the root project aggregates `examples`,
-# which depends on the not-yet-published plotwit.
-RUN sbt "core/update" || true
+# Pre-download sbt dependencies
+RUN sbt update || true
 
 COPY . /workspace/
 

@@ -5,9 +5,8 @@ import deepwit.examples.dataset.MNISTLoader
 import MNISTLoader.TestSample
 
 import dimwit.*
-import plotwit.*
-
-import plotwit.PlotTargets.desktopBrowser
+import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
+import deepwit.examples.plotting.{image, vegaLiteSchema}
 
 @main
 def eval(): Unit =
@@ -21,21 +20,20 @@ def eval(): Unit =
   val originals = MNISTLoader.createTestDataset().get.images(Axis[TestSample].at(0 until 64))
 
   val originalsImgPanel = toImgPanel(originals)
-  display(vconcat(
-    iterations.map: step =>
-      val model = Autoencoder(checkpointer.load[TrainState](step).get.params)
-      val reconstruct = originals
-        .vmap(Axis[TestSample])(sample => model.reconstruct(sample.flatten))
-        .unflatten(Axis[Height |*| Width], Shape2(Axis[Height] -> 28, Axis[Width] -> 28))
-      val reconstructionImgPanel = toImgPanel(reconstruct)
-      hconcat(List(
-        plots.imagePlot(originalsImgPanel, _.title := "Originals"),
-        plots.imagePlot(reconstructionImgPanel, _.title := f"Reconstruction after $step steps")
-      ))
-  ))
+  val rows = iterations.map: step =>
+    val model = Autoencoder(checkpointer.load[TrainState](step).get.params)
+    val reconstruct = originals
+      .vmap(Axis[TestSample])(sample => model.reconstruct(sample.flatten))
+      .unflatten(Axis[Height |*| Width], Shape2(Axis[Height] -> 28, Axis[Width] -> 28))
+    val reconstructionImgPanel = toImgPanel(reconstruct)
+    json"""{"hconcat": [
+      ${image(originalsImgPanel, "Originals")},
+      ${image(reconstructionImgPanel, f"Reconstruction after $step steps")}
+    ]}"""
+  json"""{"$$schema": $vegaLiteSchema, "vconcat": $rows}""".plot()
 
 /** Lays 64 samples out as an 8x8 tiling of the digits, so a whole batch reads as one image. */
-private def toImgPanel(tensor: Tensor3[TestSample, Height, Width, Float32]): Tensor2[Prime[Width] |*| Width, Prime[Height] |*| Height, UInt8] =
+private def toImgPanel(tensor: Tensor3[TestSample, Height, Width, Float32]): Tensor2[Prime[Height] |*| Height, Prime[Width] |*| Width, UInt8] =
   tensor
     .unflatten(Axis[TestSample], Shape(Axis[Prime[Height]] -> 8, Axis[Prime[Width]] -> 8))
     .flatten((Axis[Prime[Height]], Axis[Height]))
@@ -43,4 +41,3 @@ private def toImgPanel(tensor: Tensor3[TestSample, Height, Width, Float32]): Ten
     .clip(0f, 1f)
     .scale(255f)
     .asInt(VType[UInt8])
-    .swap(Axis[Prime[Height] |*| Height], Axis[Prime[Width] |*| Width])

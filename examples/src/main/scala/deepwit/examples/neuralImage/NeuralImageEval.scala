@@ -1,11 +1,10 @@
 package deepwit.examples.neuralImage
 
 import dimwit.*
-import plotwit.*
+import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
+import deepwit.examples.plotting.{colourImage, vegaLiteSchema}
 
 import deepwit.checkpointing.TensorTreeCheckpointer
-
-import plotwit.PlotTargets.desktopBrowser
 
 @main
 def eval(): Unit =
@@ -23,19 +22,17 @@ def eval(): Unit =
   val encodingSize = state.params.layer1.weight.shape(Axis[PixelCoordinate])
   println(f"Loaded ${checkpointer.rootPath} after ${iteration.get} steps, reading a position as $encodingSize numbers, at cost ${state.lastCost.item}%.6f.")
 
-  val image = ImageLoader.load(imageSize)
+  val target = ImageLoader.load(imageSize)
   val heightExtent = Axis[Height] -> imageSize
   val widthExtent = Axis[Width] -> imageSize
   val grid = Shape(heightExtent, widthExtent)
   val coordinates = Coordinates.fourier(Coordinates.positions(heightExtent), Coordinates.positions(widthExtent), encodingSize)
   val fourierImage = render(state.params, coordinates, grid)
 
-  display(
-    hconcat(List(
-      plots.imagePlot(prep(image), _.title := "target"),
-      plots.imagePlot(prep(fourierImage), _.title := f"$encodingSize Fourier features\ncost ${state.lastCost.item}%.5f")
-    ))
-  )
+  json"""{"$$schema": $vegaLiteSchema, "hconcat": [
+    ${colourImage(prep(target), "target")},
+    ${colourImage(prep(fourierImage), f"$encodingSize Fourier features\ncost ${state.lastCost.item}%.5f")}
+  ]}""".plot()
 
   // A window on the dog's face, held as fractions of the image so it survives a change of imageSize.
   val cropTop = (0.03f * imageSize).round
@@ -56,16 +53,13 @@ def eval(): Unit =
   )
   val zoomedGrid = Shape(Axis[Height] -> zoomedSize, Axis[Width] -> zoomedSize)
 
-  display(
-    hconcat(List(
-      plots.imagePlot(prep(nearest(trainedCrop, zoom)), _.title := f"trained crop ${cropSize}x$cropSize, pixels repeated"),
-      plots.imagePlot(prep(render(state.params, zoomedCoordinates, zoomedGrid)), _.title := f"network zoom ${zoomedSize}x$zoomedSize")
-    ))
-  )
+  json"""{"$$schema": $vegaLiteSchema, "hconcat": [
+    ${colourImage(prep(nearest(trainedCrop, zoom)), f"trained crop ${cropSize}x$cropSize, pixels repeated")},
+    ${colourImage(prep(render(state.params, zoomedCoordinates, zoomedGrid)), f"network zoom ${zoomedSize}x$zoomedSize")}
+  ]}""".plot()
 
-private def prep(img: Tensor3[Height, Width, Channel, Float32]): Tensor3[Width, Height, Channel, UInt8] =
+private def prep(img: Tensor3[Height, Width, Channel, Float32]): Tensor3[Height, Width, Channel, UInt8] =
   (img.clip(0f, 1f) *! 255f).asInt(VType[UInt8])
-    .swap(Axis[Height], Axis[Width])
 
 /** Evaluates the network at every position it is given, turning the function back into an image. */
 private def render(
