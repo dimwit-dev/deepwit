@@ -4,13 +4,13 @@ import dimwit.*
 
 import deepwit.examples.dataset.TwoMoons
 import deepwit.examples.dataset.TwoMoons.{Feature, Output}
-import io.circe.Json
-import plotwit.*
+import dimwit.conversions.*
+import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
+import deepwit.examples.conversions.ImageConversions.toPng
+import deepwit.examples.plotting.{image, vegaLiteSchema}
 
 import deepwit.activation.softmax
 import deepwit.checkpointing.TensorTreeCheckpointer
-
-import plotwit.PlotTargets.desktopBrowser
 
 /** Thins at inference, where most libraries switch their dropout off.
   *
@@ -60,51 +60,50 @@ def eval(): Unit =
 
   println(f"Disagreement over the window: mean ${disagreement.mean.item}%.4f, at most ${disagreement.max.item}%.4f of a possible $mostTwoModelsCanDiffer%.1f.")
 
-  display(hconcat(List(
-    trainingPlot(TwoMoons.sampleFix(numSamples, noiseScale)),
-    probabilityPlot(deployed, "Stored parameters\n(unthinned)"),
-    probabilityPlot(ensemble.mean(Axis[Draw]), f"Mean of $numDraws thinned models"),
-    disagreementPlot(disagreement, f"Disagreement across $numDraws thinnings\n(predictive standard deviation)"),
-    probabilityPlot(tiled(draws.map(shrunk(_, tilesPerSide)), tilesPerSide), f"Each of the $numDraws thinned models")
-  )))
+  json"""{
+    "$$schema": $vegaLiteSchema,
+    "hconcat": [
+      ${trainingPlot(TwoMoons.sampleFix(numSamples, noiseScale))},
+      ${probabilityPlot(deployed, "Stored parameters\n(unthinned)")},
+      ${probabilityPlot(ensemble.mean(Axis[Draw]), f"Mean of $numDraws thinned models")},
+      ${disagreementPlot(disagreement, f"Disagreement across $numDraws thinnings\n(predictive standard deviation)")},
+      ${probabilityPlot(tiled(draws.map(shrunk(_, tilesPerSide)), tilesPerSide), f"Each of the $numDraws thinned models")}
+    ]
+  }""".plot()
 
-private def trainingPlot(dataset: TwoMoons.Dataset): VegaLiteSpec =
-  plots.scatterPlot(
-    dataset.features(Axis[Feature].at(0)),
-    dataset.features(Axis[Feature].at(1)),
-    dataset.labels.toArray.map(moon => s"moon $moon").toSeq,
-    _.title := "The data the model was fitted to",
-    _.encoding.x.title := "x",
-    _.encoding.y.title := "y",
-    _.encoding.size := Json.obj("value" -> Json.fromInt(18))
-  )
+private def trainingPlot(dataset: TwoMoons.Dataset): Json =
+  val points = (x = dataset.features(Axis[Feature].at(0)), y = dataset.features(Axis[Feature].at(1)), moon = dataset.labels).toRows
+  json"""{
+    "title": "The data the model was fitted to",
+    "data": {"values": $points},
+    "mark": {"type": "circle", "size": 18},
+    "encoding": {
+      "x": {"field": "x", "type": "quantitative", "title": "x"},
+      "y": {"field": "y", "type": "quantitative", "title": "y"},
+      "color": {"field": "moon", "type": "nominal", "scale": {"scheme": "tableau10"}}
+    }
+  }"""
 
-private def probabilityPlot[R: Label, C: Label](field: Tensor2[R, C, Float32], title: String): VegaLiteSpec = fieldPlot(field, title, moonColours)
+private def probabilityPlot[R: Label, C: Label](field: Tensor2[R, C, Float32], title: String): Json = fieldPlot(field, title, moonColours)
 
-private def disagreementPlot[R: Label, C: Label](field: Tensor2[R, C, Float32], title: String): VegaLiteSpec = fieldPlot(field, title, difference => agreementColours(difference / mostTwoModelsCanDiffer))
+private def disagreementPlot[R: Label, C: Label](field: Tensor2[R, C, Float32], title: String): Json = fieldPlot(field, title, difference => agreementColours(difference / mostTwoModelsCanDiffer))
 
-private def fieldPlot[R: Label, C: Label](field: Tensor2[R, C, Float32], title: String, colours: Float => Colour): VegaLiteSpec =
-  plots.imagePlot(
-    painted(field, colours),
-    _.title := title,
-    _.mark.width := panelSize,
-    _.mark.height := panelSize,
-    _.mark.smooth := true
-  )
+private def fieldPlot[R: Label, C: Label](field: Tensor2[R, C, Float32], title: String, colours: Float => Colour): Json =
+  image(toPng(painted(field, colours)), title, size = Some(panelSize), smooth = true)
 
-private def painted[R: Label, C: Label](field: Tensor2[R, C, Float32], colours: Float => Colour): Tensor3[C, R, Channel, UInt8] =
+private def painted[R: Label, C: Label](field: Tensor2[R, C, Float32], colours: Float => Colour): Tensor3[R, C, Channel, UInt8] =
   val rows = field.shape(Axis[R])
   val columns = field.shape(Axis[C])
   val values = field.toArray
   // Written as bytes and read back as UInt8, so intensities above 127 keep their bit pattern.
-  val pixels = new Array[Byte](columns * rows * 3)
+  val pixels = new Array[Byte](rows * columns * 3)
   for row <- 0 until rows; column <- 0 until columns do
     val (red, green, blue) = colours(values(row)(column))
-    val at = (column * rows + row) * 3
+    val at = (row * columns + column) * 3
     pixels(at) = red.toByte
     pixels(at + 1) = green.toByte
     pixels(at + 2) = blue.toByte
-  Tensor(Shape(Axis[C] -> columns, Axis[R] -> rows, Axis[Channel] -> 3), VType[UInt8]).fromArray(pixels)
+  Tensor(Shape(Axis[R] -> rows, Axis[C] -> columns, Axis[Channel] -> 3), VType[UInt8]).fromArray(pixels)
 
 private def shrunk(field: Tensor2[Row, Column, Float32], factor: Int): Tensor2[Row, Column, Float32] =
   def kept(extent: Int) = (0 until extent by factor).toIndexedSeq

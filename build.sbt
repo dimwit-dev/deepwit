@@ -44,7 +44,7 @@ ThisBuild / resolvers += "Central Portal Snapshots" at "https://central.sonatype
 
 addCommandAlias("testAndCoverage", "; clean; coverage; test; coverageReport")
 
-// Publishes `core` only. `examples` depends on plotwit, which is not published.
+// Publishes `core` only; the examples are not published.
 addCommandAlias("sonaUploadCore", "; project core; sonatypeCentralUpload; project root")
 
 lazy val uvPython: String =
@@ -73,7 +73,7 @@ lazy val core = (project in file("core"))
       "org.scalacheck" %% "scalacheck" % "1.18.0" % Test,
       "org.scalatestplus" %% "scalacheck-1-18" % "3.2.19.0" % Test,
       "dev.scalapy" %% "scalapy-core" % "0.5.3",
-      "ch.contrafactus" %% "dimwit-core" % "0.3-SNAPSHOT" changing ()
+      "ch.contrafactus" %% "dimwit-core" % "0.3.0"
     ),
     // ScalaPy drives a single embedded CPython interpreter, and two suites importing jax at the same
     // time race into a partially initialized module. Whichever suites happen to touch a tensor first
@@ -98,10 +98,8 @@ lazy val examples = (project in file("examples"))
     name := "deepwit-examples",
     libraryDependencies ++= Seq(
       "dev.scalapy" %% "scalapy-core" % "0.5.3",
-      // plotwit has no release yet and its snapshot still depends on dimwit 0.2-SNAPSHOT, which
-      // clashes with the released dimwit that core uses. Drop it so examples uses core's dimwit.
-      ("ch.contrafactus" %% "plotwit-core" % "0.2-SNAPSHOT" changing ())
-        .exclude("ch.contrafactus", "dimwit-core_3")
+      // Vega-Lite plots: the examples write their specs, dedav4s shows them in the browser
+      "io.github.quafadas" %% "dedav4s" % "0.11.1"
     ),
     fork := true,
     javaOptions ++= scalapyJavaOptions,

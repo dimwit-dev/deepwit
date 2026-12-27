@@ -4,9 +4,9 @@ import deepwit.checkpointing.TensorTreeCheckpointer
 import deepwit.examples.dataset.MNISTLoader
 
 import dimwit.*
-import plotwit.*
-
-import plotwit.PlotTargets.desktopBrowser
+import io.github.quafadas.plots.SetupVegaBrowser.{*, given}
+import deepwit.examples.conversions.ImageConversions.toPng
+import deepwit.examples.plotting.{image, vegaLiteSchema}
 
 @main
 def eval(): Unit =
@@ -23,10 +23,11 @@ def eval(): Unit =
   val imgGroups = testDataset.images.unstack(Axis[TestSample]).take(640).grouped(64).toList
   val labelGroups = testDataset.labels.unstack(Axis[TestSample]).take(640).grouped(64).toList
 
-  val allPlots = imgGroups.zip(labelGroups).map: (imgs, labels) =>
+  // Each group of 64 digits an 8x8 grid: rows of eight, one under the other.
+  val gridRows = imgGroups.zip(labelGroups).flatMap: (imgs, labels) =>
     val imgsPlots = imgs.zip(labels).map: (img, label) =>
-      val imgToPlot = (img.clip(0f, 1f) *! 255f).asInt(VType[UInt8]).swap(Axis[Height], Axis[Width])
+      val imgToPlot = (img.clip(0f, 1f) *! 255f).asInt(VType[UInt8])
       val prediction = model.logits(img).argmax(Axis[Output])
-      plots.imagePlot(imgToPlot, _.title := f"T: $label, P: $prediction")
-    grid(imgsPlots.grouped(8).toList)
-  display(vconcat(allPlots))
+      image(toPng(imgToPlot), f"T: $label, P: $prediction")
+    imgsPlots.grouped(8).map(row => json"""{"hconcat": $row}""")
+  json"""{"$$schema": $vegaLiteSchema, "vconcat": $gridRows}""".plot()
